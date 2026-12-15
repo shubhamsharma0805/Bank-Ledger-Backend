@@ -1,0 +1,320 @@
+const nodemailer = require('nodemailer');
+
+const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+        type: 'OAuth2',
+        user: process.env.EMAIL_USER,
+        clientId: process.env.CLIENT_ID,
+        clientSecret: process.env.CLIENT_SECRET,
+        refreshToken: process.env.REFRESH_TOKEN,
+    },
+});
+
+// Verify the connection configuration
+transporter.verify((error, success) => {
+    if (error) {
+        console.error('Error connecting to email server:', error);
+    } else {
+        console.log('Email server is ready to send messages');
+    }
+});
+
+
+// Function to send email
+const sendEmail = async (to, subject, text, html) => {
+    try {
+        const info = await transporter.sendMail({
+            from: `"Backend Ledger" <${process.env.EMAIL_USER}>`, // sender address
+            to, // list of receivers
+            subject, // Subject line
+            text, // plain text body
+            html, // html body
+        });
+
+        console.log('Message sent: %s', info.messageId);
+        console.log('Preview URL: %s', nodemailer.getTestMessageUrl(info));
+    } catch (error) {
+        console.error('Error sending email:', error);
+    }
+};
+
+
+async function sendRegistrationEmail(userEmail, name) {
+    const esc = (s = '') =>
+        String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+
+    const safeName = esc(name);
+    const safeEmail = esc(userEmail);
+    const openedOn = new Date().toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+    });
+
+    const subject = `Welcome to Backend Ledger, ${name}`;
+
+    const text = `Hello ${name},
+
+Thank you for registering at Backend Ledger. Your account is open and ready to use.
+
+Name:   ${name}
+Email:  ${userEmail}
+Opened: ${openedOn}
+Status: Active
+
+We're excited to have you on board!
+
+Best regards,
+The Backend Ledger Team`;
+
+    const row = (label, value, last = false) => `
+        <tr>
+          <td style="padding:12px 0;${last ? '' : 'border-bottom:1px dashed #C9D1DD;'}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#5B677A;">${label}</td>
+          <td align="right" style="padding:12px 0;${last ? '' : 'border-bottom:1px dashed #C9D1DD;'}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#14213D;font-weight:bold;">${value}</td>
+        </tr>`;
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome to Backend Ledger</title>
+</head>
+<body style="margin:0;padding:0;background-color:#E9EDF3;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
+    Your account is open and ready to use.
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#E9EDF3">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+
+        <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"
+               style="width:100%;max-width:560px;background-color:#FFFFFF;border-radius:10px;overflow:hidden;">
+
+          <!-- Header -->
+          <tr>
+            <td bgcolor="#14213D" style="padding:28px 40px;border-bottom:4px solid #0F7B5F;">
+              <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:bold;color:#FFFFFF;">
+                Backend Ledger
+              </span>
+            </td>
+          </tr>
+
+          <!-- Greeting -->
+          <tr>
+            <td style="padding:40px 40px 8px;">
+              <h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:38px;font-weight:normal;color:#14213D;">
+                Your account is open, ${safeName}.
+              </h1>
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#3D485A;">
+                Thank you for registering at Backend Ledger. Everything is set up, and your first entry in the ledger has been recorded.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Ledger entry -->
+          <tr>
+            <td style="padding:24px 40px 8px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="background-color:#F5F7FA;border-left:4px solid #0F7B5F;border-radius:4px;">
+                <tr>
+                  <td style="padding:8px 24px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      ${row('Name', safeName)}
+                      ${row('Email', safeEmail)}
+                      ${row('Opened', openedOn)}
+                      ${row('Status', '<span style="display:inline-block;padding:3px 12px;background-color:#D8F1E8;color:#0B5E48;border-radius:12px;font-size:13px;">Active</span>', true)}
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Sign-off -->
+          <tr>
+            <td style="padding:28px 40px 40px;">
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#3D485A;">
+                We're excited to have you on board!
+              </p>
+              <p style="margin:16px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:16px;line-height:24px;color:#14213D;">
+                Best regards,<br>The Backend Ledger Team
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td bgcolor="#F5F7FA" style="padding:20px 40px;border-top:1px solid #E1E6EE;">
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#7A8597;">
+                You received this email because ${safeEmail} was used to register at Backend Ledger.
+                If this wasn't you, you can safely ignore this message.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+    await sendEmail(userEmail, subject, text, html);
+}
+
+async function sendLoginEmail(userEmail, name) {
+    const esc = (s = '') =>
+        String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+
+    const safeName = esc(name);
+    const safeEmail = esc(userEmail);
+    const loggedInAt =
+        new Date().toLocaleString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZone: 'UTC',
+        }) + ' UTC';
+
+    const subject = 'New login to your Backend Ledger account';
+
+    const text = `Hello ${name},
+
+We noticed a new login to your Backend Ledger account.
+
+Account: ${userEmail}
+Time:    ${loggedInAt}
+
+If this was you, no action is needed.
+If you don't recognize this login, please change your password right away.
+
+Best regards,
+The Backend Ledger Team`;
+
+    const row = (label, value, last = false) => `
+        <tr>
+          <td style="padding:12px 0;${last ? '' : 'border-bottom:1px dashed #C9D1DD;'}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#5B677A;">${label}</td>
+          <td align="right" style="padding:12px 0;${last ? '' : 'border-bottom:1px dashed #C9D1DD;'}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#14213D;font-weight:bold;">${value}</td>
+        </tr>`;
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New login to Backend Ledger</title>
+</head>
+<body style="margin:0;padding:0;background-color:#E9EDF3;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
+    A new login was recorded on your account.
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#E9EDF3">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+
+        <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"
+               style="width:100%;max-width:560px;background-color:#FFFFFF;border-radius:10px;overflow:hidden;">
+
+          <!-- Header -->
+          <tr>
+            <td bgcolor="#14213D" style="padding:28px 40px;border-bottom:4px solid #0F7B5F;">
+              <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:bold;color:#FFFFFF;">
+                Backend Ledger
+              </span>
+            </td>
+          </tr>
+
+          <!-- Greeting -->
+          <tr>
+            <td style="padding:40px 40px 8px;">
+              <h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:38px;font-weight:normal;color:#14213D;">
+                Welcome back, ${safeName}.
+              </h1>
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#3D485A;">
+                A new login was recorded on your Backend Ledger account. Here are the details for your records.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Login entry -->
+          <tr>
+            <td style="padding:24px 40px 8px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="background-color:#F5F7FA;border-left:4px solid #0F7B5F;border-radius:4px;">
+                <tr>
+                  <td style="padding:8px 24px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      ${row('Account', safeEmail)}
+                      ${row('Time', loggedInAt)}
+                      ${row('Event', '<span style="display:inline-block;padding:3px 12px;background-color:#D8F1E8;color:#0B5E48;border-radius:12px;font-size:13px;">Login successful</span>', true)}
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Security note -->
+          <tr>
+            <td style="padding:24px 40px 8px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="background-color:#FFF6E5;border-left:4px solid #E0A526;border-radius:4px;">
+                <tr>
+                  <td style="padding:16px 20px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#6B4A07;">
+                    <strong>Wasn't you?</strong> If you don't recognize this login, change your password right away to keep your account secure.
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Sign-off -->
+          <tr>
+            <td style="padding:28px 40px 40px;">
+              <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:16px;line-height:24px;color:#14213D;">
+                Best regards,<br>The Backend Ledger Team
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td bgcolor="#F5F7FA" style="padding:20px 40px;border-top:1px solid #E1E6EE;">
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#7A8597;">
+                You received this email because a login was recorded for ${safeEmail} at Backend Ledger.
+                If this was you, no action is needed.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+    await sendEmail(userEmail, subject, text, html);
+}
+
+
+module.exports = {
+    sendRegistrationEmail,
+    sendLoginEmail
+};
