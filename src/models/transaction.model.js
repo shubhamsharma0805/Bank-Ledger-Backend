@@ -43,6 +43,6 @@ const transactionSchema = new mongoose.Schema(
 );
 
 
-const transcationModel = mongoose.model("transaction", transactionSchema);
+const transactionModel = mongoose.model("transaction", transactionSchema);
 
-module.exports = TranscationModel;
+module.exports = {transactionModel};

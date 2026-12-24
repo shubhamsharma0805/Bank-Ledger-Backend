@@ -1,65 +1,63 @@
-const nodemailer = require('nodemailer');
+const nodemailer = require("nodemailer");
 
 const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-        type: 'OAuth2',
-        user: process.env.EMAIL_USER,
-        clientId: process.env.CLIENT_ID,
-        clientSecret: process.env.CLIENT_SECRET,
-        refreshToken: process.env.REFRESH_TOKEN,
-    },
+  service: "gmail",
+  auth: {
+    type: "OAuth2",
+    user: process.env.EMAIL_USER,
+    clientId: process.env.CLIENT_ID,
+    clientSecret: process.env.CLIENT_SECRET,
+    refreshToken: process.env.REFRESH_TOKEN,
+  },
 });
 
 // Verify the connection configuration
 transporter.verify((error, success) => {
-    if (error) {
-        console.error('Error connecting to email server:', error);
-    } else {
-        console.log('Email server is ready to send messages');
-    }
+  if (error) {
+    console.error("Error connecting to email server:", error);
+  } else {
+    console.log("Email server is ready to send messages");
+  }
 });
-
 
 // Function to send email
 const sendEmail = async (to, subject, text, html) => {
-    try {
-        const info = await transporter.sendMail({
-            from: `"Backend Ledger" <${process.env.EMAIL_USER}>`, // sender address
-            to, // list of receivers
-            subject, // Subject line
-            text, // plain text body
-            html, // html body
-        });
-
-        console.log('Message sent: %s', info.messageId);
-        console.log('Preview URL: %s', nodemailer.getTestMessageUrl(info));
-    } catch (error) {
-        console.error('Error sending email:', error);
-    }
-};
-
-
-async function sendRegistrationEmail(userEmail, name) {
-    const esc = (s = '') =>
-        String(s)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-
-    const safeName = esc(name);
-    const safeEmail = esc(userEmail);
-    const openedOn = new Date().toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
+  try {
+    const info = await transporter.sendMail({
+      from: `"Backend Ledger" <${process.env.EMAIL_USER}>`, // sender address
+      to, // list of receivers
+      subject, // Subject line
+      text, // plain text body
+      html, // html body
     });
 
-    const subject = `Welcome to Backend Ledger, ${name}`;
+    console.log("Message sent: %s", info.messageId);
+    console.log("Preview URL: %s", nodemailer.getTestMessageUrl(info));
+  } catch (error) {
+    console.error("Error sending email:", error);
+  }
+};
 
-    const text = `Hello ${name},
+async function sendRegistrationEmail(userEmail, name) {
+  const esc = (s = "") =>
+    String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const safeName = esc(name);
+  const safeEmail = esc(userEmail);
+  const openedOn = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
+  const subject = `Welcome to Backend Ledger, ${name}`;
+
+  const text = `Hello ${name},
 
 Thank you for registering at Backend Ledger. Your account is open and ready to use.
 
@@ -73,13 +71,13 @@ We're excited to have you on board!
 Best regards,
 The Backend Ledger Team`;
 
-    const row = (label, value, last = false) => `
+  const row = (label, value, last = false) => `
         <tr>
-          <td style="padding:12px 0;${last ? '' : 'border-bottom:1px dashed #C9D1DD;'}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#5B677A;">${label}</td>
-          <td align="right" style="padding:12px 0;${last ? '' : 'border-bottom:1px dashed #C9D1DD;'}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#14213D;font-weight:bold;">${value}</td>
+          <td style="padding:12px 0;${last ? "" : "border-bottom:1px dashed #C9D1DD;"}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#5B677A;">${label}</td>
+          <td align="right" style="padding:12px 0;${last ? "" : "border-bottom:1px dashed #C9D1DD;"}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#14213D;font-weight:bold;">${value}</td>
         </tr>`;
 
-    const html = `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -127,10 +125,10 @@ The Backend Ledger Team`;
                 <tr>
                   <td style="padding:8px 24px;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                      ${row('Name', safeName)}
-                      ${row('Email', safeEmail)}
-                      ${row('Opened', openedOn)}
-                      ${row('Status', '<span style="display:inline-block;padding:3px 12px;background-color:#D8F1E8;color:#0B5E48;border-radius:12px;font-size:13px;">Active</span>', true)}
+                      ${row("Name", safeName)}
+                      ${row("Email", safeEmail)}
+                      ${row("Opened", openedOn)}
+                      ${row("Status", '<span style="display:inline-block;padding:3px 12px;background-color:#D8F1E8;color:#0B5E48;border-radius:12px;font-size:13px;">Active</span>', true)}
                     </table>
                   </td>
                 </tr>
@@ -167,33 +165,33 @@ The Backend Ledger Team`;
 </body>
 </html>`;
 
-    await sendEmail(userEmail, subject, text, html);
+  await sendEmail(userEmail, subject, text, html);
 }
 
 async function sendLoginEmail(userEmail, name) {
-    const esc = (s = '') =>
-        String(s)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
+  const esc = (s = "") =>
+    String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
 
-    const safeName = esc(name);
-    const safeEmail = esc(userEmail);
-    const loggedInAt =
-        new Date().toLocaleString('en-US', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            timeZone: 'UTC',
-        }) + ' UTC';
+  const safeName = esc(name);
+  const safeEmail = esc(userEmail);
+  const loggedInAt =
+    new Date().toLocaleString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+    }) + " UTC";
 
-    const subject = 'New login to your Backend Ledger account';
+  const subject = "New login to your Backend Ledger account";
 
-    const text = `Hello ${name},
+  const text = `Hello ${name},
 
 We noticed a new login to your Backend Ledger account.
 
@@ -206,13 +204,13 @@ If you don't recognize this login, please change your password right away.
 Best regards,
 The Backend Ledger Team`;
 
-    const row = (label, value, last = false) => `
+  const row = (label, value, last = false) => `
         <tr>
-          <td style="padding:12px 0;${last ? '' : 'border-bottom:1px dashed #C9D1DD;'}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#5B677A;">${label}</td>
-          <td align="right" style="padding:12px 0;${last ? '' : 'border-bottom:1px dashed #C9D1DD;'}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#14213D;font-weight:bold;">${value}</td>
+          <td style="padding:12px 0;${last ? "" : "border-bottom:1px dashed #C9D1DD;"}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#5B677A;">${label}</td>
+          <td align="right" style="padding:12px 0;${last ? "" : "border-bottom:1px dashed #C9D1DD;"}font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#14213D;font-weight:bold;">${value}</td>
         </tr>`;
 
-    const html = `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -260,9 +258,9 @@ The Backend Ledger Team`;
                 <tr>
                   <td style="padding:8px 24px;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                      ${row('Account', safeEmail)}
-                      ${row('Time', loggedInAt)}
-                      ${row('Event', '<span style="display:inline-block;padding:3px 12px;background-color:#D8F1E8;color:#0B5E48;border-radius:12px;font-size:13px;">Login successful</span>', true)}
+                      ${row("Account", safeEmail)}
+                      ${row("Time", loggedInAt)}
+                      ${row("Event", '<span style="display:inline-block;padding:3px 12px;background-color:#D8F1E8;color:#0B5E48;border-radius:12px;font-size:13px;">Login successful</span>', true)}
                     </table>
                   </td>
                 </tr>
@@ -310,11 +308,32 @@ The Backend Ledger Team`;
 </body>
 </html>`;
 
-    await sendEmail(userEmail, subject, text, html);
+  await sendEmail(userEmail, subject, text, html);
 }
 
+async function sendTransactionEmail(userEmail, name, amount, toAccount) {
+  const subject = `Transaction Alert: $${amount} sent to ${toAccount}`;
+  const text = `Hello ${name},\n\nA transaction of $${amount} has been sent to ${toAccount}.\n\nBest regards,\nThe Backend Ledger Team`;
+  const html = `<p>Hello ${name},</p>
+<p>A transaction of $${amount} has been sent to ${toAccount}.</p>
+<p>Best regards,<br>The Backend Ledger Team</p>`;
+
+  await sendEmail(userEmail, subject, text, html);
+}
+
+async function sendTransactionFailureEmail(userEmail, name, amount, toAccount) {
+  const subject = `Transaction Failure Alert: $${amount} to ${toAccount}`;
+  const text = `Hello ${name},\n\nWe regret to inform you that your transaction of $${amount} to ${toAccount} has failed.\n\nPlease check your account and try again.\n\nBest regards,\nThe Backend Ledger Team`;
+  const html = `<p>Hello ${name},</p>
+<p>We regret to inform you that your transaction of $${amount} to ${toAccount} has failed.</p>
+<p>Please check your account and try again.</p>
+<p>Best regards,<br>The Backend Ledger Team</p>`;
+  await sendEmail(userEmail, subject, text, html);
+}
 
 module.exports = {
-    sendRegistrationEmail,
-    sendLoginEmail
+  sendRegistrationEmail,
+  sendLoginEmail,
+  sendTransactionEmail,
+  sendTransactionFailureEmail,
 };
