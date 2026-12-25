@@ -20,4 +20,12 @@ router.post("/", authMiddleware.authMiddleware, accountController.createAccountC
  */
 router.get("/", authMiddleware.authMiddleware, accountController.getUserAccountsController )
 
+/**
+ * - GET /api/accounts/balance/:accountID
+ * - Get balance of a specific account of the logged-in user
+ * - protected Route
+ */
+router.get("/balance/:accountID", authMiddleware.authMiddleware, accountController.getAccountBalanceController )
+
+
 module.exports = router

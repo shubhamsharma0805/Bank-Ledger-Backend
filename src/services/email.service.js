@@ -311,12 +311,86 @@ The Backend Ledger Team`;
   await sendEmail(userEmail, subject, text, html);
 }
 
+const escapeHtml = (value) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+// Shared layout: tables and inline styles for email client compatibility
+function buildTransactionHtml({ name, amount, toAccount, title, icon, accent, tint, message, action, preview }) {
+  const safeName = escapeHtml(name);
+  const safeAmount = escapeHtml(amount);
+  const safeAccount = escapeHtml(toAccount);
+  const cell = 'padding:12px 0; border-bottom:1px solid #e3e7ee;';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+</head>
+<body style="margin:0; padding:0; background-color:#eef1f5;">
+  <div style="display:none; max-height:0; overflow:hidden;">${escapeHtml(preview)}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef1f5;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px; background-color:#ffffff; border-radius:12px; overflow:hidden; font-family:${FONT};">
+          <tr>
+            <td style="background-color:#14213d; padding:20px 32px; color:#ffffff; font-size:18px; font-weight:700;">Backend Ledger</td>
+          </tr>
+          <tr>
+            <td style="background-color:${tint}; padding:28px 32px; border-bottom:3px solid ${accent};">
+              <div style="color:${accent}; font-size:15px; font-weight:600;">${icon}&nbsp; ${title}</div>
+              <div style="color:#14213d; font-size:36px; font-weight:700; margin-top:8px;">$${safeAmount}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px; color:#3d4555; font-size:16px; line-height:1.6;">
+              <p style="margin:0 0 16px;">Hello ${safeName},</p>
+              <p style="margin:0 0 24px;">${message}</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e3e7ee; margin-bottom:24px;">
+                <tr>
+                  <td style="${cell} color:#6b7385;">Amount</td>
+                  <td align="right" style="${cell} color:#14213d; font-weight:600;">$${safeAmount}</td>
+                </tr>
+                <tr>
+                  <td style="${cell} color:#6b7385;">To account</td>
+                  <td align="right" style="${cell} color:#14213d; font-weight:600; word-break:break-all;">${safeAccount}</td>
+                </tr>
+              </table>
+              ${action ? `<p style="margin:0 0 24px;">${action}</p>` : ''}
+              <p style="margin:0;">Best regards,<br><strong style="color:#14213d;">The Backend Ledger Team</strong></p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f7f8fa; padding:18px 32px; color:#6b7385; font-size:12px;">This is an automated alert about activity on your account.</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 async function sendTransactionEmail(userEmail, name, amount, toAccount) {
   const subject = `Transaction Alert: $${amount} sent to ${toAccount}`;
   const text = `Hello ${name},\n\nA transaction of $${amount} has been sent to ${toAccount}.\n\nBest regards,\nThe Backend Ledger Team`;
-  const html = `<p>Hello ${name},</p>
-<p>A transaction of $${amount} has been sent to ${toAccount}.</p>
-<p>Best regards,<br>The Backend Ledger Team</p>`;
+  const html = buildTransactionHtml({
+    name, amount, toAccount,
+    title: 'Money sent',
+    icon: '&#10003;',
+    accent: '#17663a',
+    tint: '#e8f5ee',
+    message: 'A transaction has been sent from your account.',
+    preview: `$${amount} was sent to ${toAccount}.`,
+  });
 
   await sendEmail(userEmail, subject, text, html);
 }
@@ -324,10 +398,17 @@ async function sendTransactionEmail(userEmail, name, amount, toAccount) {
 async function sendTransactionFailureEmail(userEmail, name, amount, toAccount) {
   const subject = `Transaction Failure Alert: $${amount} to ${toAccount}`;
   const text = `Hello ${name},\n\nWe regret to inform you that your transaction of $${amount} to ${toAccount} has failed.\n\nPlease check your account and try again.\n\nBest regards,\nThe Backend Ledger Team`;
-  const html = `<p>Hello ${name},</p>
-<p>We regret to inform you that your transaction of $${amount} to ${toAccount} has failed.</p>
-<p>Please check your account and try again.</p>
-<p>Best regards,<br>The Backend Ledger Team</p>`;
+  const html = buildTransactionHtml({
+    name, amount, toAccount,
+    title: 'Transaction failed',
+    icon: '&#10005;',
+    accent: '#a61b1b',
+    tint: '#fdecec',
+    message: 'We regret to inform you that your transaction could not be completed.',
+    action: 'Please check your account and try again.',
+    preview: `Your $${amount} transaction to ${toAccount} failed.`,
+  });
+
   await sendEmail(userEmail, subject, text, html);
 }
 
