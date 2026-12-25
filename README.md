@@ -1,19 +1,20 @@
 # Bank Ledger Backend
 
-A bank-like backend application built with Node.js, Express.js, and MongoDB. This project handles user accounts, fund transfers, and transaction records using a ledger-based approach.
+A secure, ledger-based banking backend built using **Node.js, Express.js, and MongoDB**. This project simulates core banking operations such as account management, fund transfers, balance calculation, and transaction tracking while maintaining financial consistency and data integrity.
 
 ## Features
 
-- **User Authentication:** Secure authentication using JWT.
-- **Password Security:** Password hashing with bcrypt.
-- **Account Management:** Create and manage bank accounts.
-- **Fund Transfers:** Transfer funds between accounts using debit and credit ledger entries.
-- **System Account:** Dedicated system user for initializing funds.
-- **Transaction Tracking:** Maintain transaction statuses such as PENDING, COMPLETED, FAILED, and REVERSED.
-- **Idempotency:** Use unique idempotency keys to prevent duplicate transactions.
-- **Database Transactions:** Use MongoDB sessions to maintain consistency during transfers.
-- **Email Notifications:** Send transaction-related emails using Nodemailer.
-- **Immutable Ledger:** Prevent modification or deletion of ledger entries.
+- **User Authentication:** JWT-based authentication.
+- **Password Security:** Secure password hashing using bcrypt.
+- **Account Management:** Create and manage user bank accounts.
+- **Ledger-Based Balance:** Calculate account balances dynamically using debit and credit entries.
+- **Fund Transfers:** Transfer funds between accounts with corresponding debit and credit ledger entries.
+- **System Account:** Dedicated system account for initializing user funds.
+- **Transaction Lifecycle:** Manage transaction states such as PENDING, COMPLETED, FAILED, and REVERSED.
+- **Idempotency:** Prevent duplicate transactions using unique idempotency keys.
+- **Atomic Database Transactions:** Use MongoDB sessions to ensure consistency across related database operations.
+- **Email Notifications:** Send transaction-related notifications using Nodemailer.
+- **Immutable Ledger:** Prevent modification or deletion of existing ledger entries to maintain financial records.
 
 ## Tech Stack
 
@@ -21,7 +22,7 @@ A bank-like backend application built with Node.js, Express.js, and MongoDB. Thi
 |---|---|
 | Node.js | Backend runtime |
 | Express.js | REST API framework |
-| MongoDB | Database |
+| MongoDB | NoSQL database |
 | Mongoose | MongoDB object modeling |
 | JWT | Authentication |
 | bcryptjs | Password hashing |
@@ -54,7 +55,7 @@ Bank-Ledger-Backend/
 git clone https://github.com/shubhamsharma0805/Bank-Ledger-Backend.git
 ```
 
-### 2. Navigate to the project
+### 2. Navigate to the project directory
 
 ```bash
 cd Bank-Ledger-Backend
@@ -68,7 +69,7 @@ npm install
 
 ### 4. Configure environment variables
 
-Create a `.env` file in the root directory and add your configuration:
+Create a `.env` file in the root directory:
 
 ```env
 PORT=3000
@@ -76,11 +77,11 @@ MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_jwt_secret
 ```
 
-Add any additional environment variables required by your database connection and email service.
+Add other environment variables required by your email service and application configuration.
 
-**Note:** Use the exact environment variable names expected by your application. Never commit your `.env` file or expose credentials.
+**Note:** Use the exact variable names expected by your source code. Never commit your `.env` file or expose sensitive credentials.
 
-### 5. Start the server
+### 5. Start the application
 
 Development mode:
 
@@ -94,7 +95,7 @@ Production mode:
 npm start
 ```
 
-The server will run at:
+The server will be available at:
 
 ```text
 http://localhost:3000
@@ -102,30 +103,32 @@ http://localhost:3000
 
 ## Transaction Flow
 
-The fund transfer process follows these steps:
+The fund transfer process follows a structured workflow:
 
-1. Validate the transaction request.
-2. Check the idempotency key.
+1. Validate the incoming transaction request.
+2. Check the idempotency key to prevent duplicate processing.
 3. Verify sender and receiver accounts.
-4. Check account status and available balance.
+4. Validate account status and available balance.
 5. Create a transaction with PENDING status.
-6. Create a DEBIT ledger entry for the sender.
-7. Create a CREDIT ledger entry for the receiver.
-8. Mark the transaction as COMPLETED.
+6. Generate a DEBIT ledger entry for the sender.
+7. Generate a CREDIT ledger entry for the receiver.
+8. Update the transaction status to COMPLETED.
 9. Commit the MongoDB transaction.
-10. Send an email notification.
+10. Trigger transaction-related email notifications.
+
+Related database operations are handled using MongoDB sessions to maintain consistency.
 
 ## Initial Funds API
 
-Initialize funds in a user account through the system account.
+The system account can initialize funds in a user's account.
 
-**Endpoint:**
+**Endpoint**
 
 ```http
 POST /api/transaction/system/initial-funds
 ```
 
-**Request Body:**
+**Request Body**
 
 ```json
 {
@@ -135,39 +138,47 @@ POST /api/transaction/system/initial-funds
 }
 ```
 
-The request requires the appropriate system-user authentication.
+The endpoint requires appropriate system-user authentication.
 
 ## Database Design
 
-The application uses three main models:
+The application uses four main models:
 
-- **User:** Stores user information and authentication details.
-- **Account:** Associates users with their bank accounts, including account status and currency.
-- **Transaction:** Stores transfer details, account references, amount, status, and idempotency key.
-- **Ledger:** Stores immutable debit and credit entries associated with transactions.
+- **User:** Stores user information and authentication credentials.
+- **Account:** Maintains user account details, account status, and currency.
+- **Transaction:** Records transfer information, account references, amount, transaction status, and idempotency key.
+- **Ledger:** Stores immutable DEBIT and CREDIT entries associated with transactions.
 
-## Key Concepts
+## Key Technical Concepts
 
-**Ledger-Based Accounting**
+**1. Ledger-Based Accounting**
 
-Instead of relying only on a stored balance, account activity is represented through debit and credit entries.
+Account balances are calculated using ledger entries rather than relying solely on a manually updated balance field.
 
-**Idempotency**
+```text
+Account Balance = Total Credits - Total Debits
+```
 
-Unique idempotency keys help prevent the same transaction request from being processed multiple times.
+**2. Idempotency**
 
-**MongoDB Transactions**
+Every transaction request uses a unique idempotency key to prevent accidental duplicate transfers when clients retry requests.
 
-Database sessions help ensure that related transaction and ledger operations are committed together or rolled back on failure.
+**3. Atomicity with MongoDB Transactions**
+
+MongoDB sessions ensure that related transaction and ledger operations succeed or roll back together, preventing partially completed transfers.
+
+**4. Immutable Financial Records**
+
+Ledger entries are protected against modification and deletion to preserve transaction history and maintain financial integrity.
 
 ## Future Improvements
 
 - Transaction history and account statements.
-- Balance enquiry APIs.
-- Improved transaction validation and error handling.
-- Role-based authorization.
-- Automated testing.
-- Rate limiting and additional security controls.
+- Automated test coverage.
+- Enhanced role-based authorization.
+- Rate limiting and security enhancements.
+- Transaction reversal and reconciliation workflows.
+- API documentation using Swagger.
 
 ## Author
 
@@ -179,4 +190,4 @@ B.Tech – Artificial Intelligence and Data Science
 
 ---
 
-If you find this project useful, consider giving the repository a ⭐.
+If you find this project interesting, consider giving the repository a ⭐ on GitHub!
