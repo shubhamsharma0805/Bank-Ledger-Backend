@@ -10,4 +10,13 @@ router.post("/register", authController.userRegisterController)
 router.post("/login",authController.userLoginController)
 
 
+/**
+ * - POST /api/auth/logout
+ * - Logout the user and blacklist the token
+ * - protected Route
+ */
+router.post("/logout", authController.userLogoutController)
+
+
+
 module.exports = router

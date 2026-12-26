@@ -21,12 +21,11 @@ const accoutnModel = require("../models/account.model.js");
  */
 
 async function createTransaction(req, res) {
-  
-    /**
-     * 1. Validate request
-     */
+  /**
+   * 1. Validate request
+   */
 
-    const { fromAccount, toAccount, amount, idempotencyKey } = req.body;
+  const { fromAccount, toAccount, amount, idempotencyKey } = req.body;
 
   if (!fromAccount || !toAccount || !amount || !idempotencyKey) {
     return res.status(400).json({
@@ -41,11 +40,11 @@ async function createTransaction(req, res) {
     _id: toAccount,
   });
 
-  if(!fromUserAccount || !toUserAccount){
+  if (!fromUserAccount || !toUserAccount) {
     return res.status(400).json({
-        message:"Inavlid fromAccount or toAccount"
-    })
-  };
+      message: "Inavlid fromAccount or toAccount",
+    });
+  }
 
   /*
    * 2. Validate idempotency key
@@ -53,29 +52,29 @@ async function createTransaction(req, res) {
 
   const isTransactionAlreadyExists = await transactionModel.findOne({
     idempotencyKey: idempotencyKey,
-  })
+  });
 
-  if(isTransactionAlreadyExists){
-    if(isTransactionAlreadyExists.status === "COMPLETED"){
-       return res.status(200).json({
-        message:"Transaction Already Processed",
-        transaction: isTransactionAlreadyExists
-       }) 
+  if (isTransactionAlreadyExists) {
+    if (isTransactionAlreadyExists.status === "COMPLETED") {
+      return res.status(200).json({
+        message: "Transaction Already Processed",
+        transaction: isTransactionAlreadyExists,
+      });
     }
-    if(isTransactionAlreadyExists.status === "PENDING"){
-       return res.status(200).json({
-        message:"Transaction is still processing"
-       }) 
+    if (isTransactionAlreadyExists.status === "PENDING") {
+      return res.status(200).json({
+        message: "Transaction is still processing",
+      });
     }
-    if(isTransactionAlreadyExists.status === "FAILED"){
-        return res.status(500).json({
-            message:"Transaction Processing Failed"
-        })
+    if (isTransactionAlreadyExists.status === "FAILED") {
+      return res.status(500).json({
+        message: "Transaction Processing Failed",
+      });
     }
-    if(isTransactionAlreadyExists.status === "REVERSED") {
-        return res.status(500).json({
-            message:"Transaction was reversed , Please retry"
-        })
+    if (isTransactionAlreadyExists.status === "REVERSED") {
+      return res.status(500).json({
+        message: "Transaction was reversed , Please retry",
+      });
     }
   }
 
@@ -83,10 +82,14 @@ async function createTransaction(req, res) {
    * 3. Check account status
    */
 
-  if(fromUserAccount.status !== "ACTIVE" || toUserAccount.status !== "ACTIVE"){
+  if (
+    fromUserAccount.status !== "ACTIVE" ||
+    toUserAccount.status !== "ACTIVE"
+  ) {
     return res.status(400).json({
-      message:"Both fromAccount and toAccount must be ACTIVE to process transaction"  
-    })
+      message:
+        "Both fromAccount and toAccount must be ACTIVE to process transaction",
+    });
   }
 
   /**
@@ -94,66 +97,94 @@ async function createTransaction(req, res) {
    */
   const balance = await fromUserAccount.getBalance();
 
-  if(balance < amount){
+  if (balance < amount) {
     return res.status(400).json({
-        message:`Insufficeint balance. Current balance is ${balance}. Requested amount is ${amount}`
-    })
+      message: `Insufficeint balance. Current balance is ${balance}. Requested amount is ${amount}`,
+    });
   }
 
   /**
    * 5. Create transaction (PENDING)
    */
-  const session = await mongoose.startSession()
-  session.startTransaction()
+  let transaction;
+  try {
+    const session = await mongoose.startSession();
+    session.startTransaction();
 
-  const transaction = new transactionModel({
-    fromAccount,
-    toAccount,
-    amount,
-    idempotencyKey,
-    status:"PENDING"
-  })
+    transaction = (
+      await transactionModel.create(
+        [
+          {
+            fromAccount,
+            toAccount,
+            amount,
+            idempotencyKey,
+            status: "PENDING",
+          },
+        ],
+        { session },
+      )
+    )[0];
 
-  const debitLedgerEntry = await ledgerModel.create([{
-    account: fromAccount,
-    amount: amount,
-    transaction: transaction._id,
-    type:"DEBIT"
-  }], { session })
-  
-  await (() => {
-            return new Promise((resolve) => setTimeout(resolve, 15 * 1000));
-        })()
+    const debitLedgerEntry = await ledgerModel.create(
+      [
+        {
+          account: fromAccount,
+          amount: amount,
+          transaction: transaction._id,
+          type: "DEBIT",
+        },
+      ],
+      { session },
+    );
 
-  const creditLedgerEntry = await ledgerModel.create([{
-    account: toAccount,
-    amount: amount,
-    transaction: transaction._id,
-    type:"CREDIT"
-  }], { session })
+    await (() => {
+      return new Promise((resolve) => setTimeout(resolve, 15 * 1000));
+    })();
 
-  transaction.status = "COMPLETED"
-  await transaction.save({ session })
+    const creditLedgerEntry = await ledgerModel.create(
+      [
+        {
+          account: toAccount,
+          amount: amount,
+          transaction: transaction._id,
+          type: "CREDIT",
+        },
+      ],
+      { session },
+    );
 
-  await session.commitTransaction()
-  session.endSession()
+    await transactionModel.findOneAndUpdate(
+      { _id: transaction.id },
+      { status: "COMPLETED" },
+      { session },
+    );
+
+    await session.commitTransaction();
+    session.endSession();
+  } catch (error) {
+    return res.status(500).json({
+      message:
+        "Transaction is pending due to some issue. Please retry after some time",
+      error: error.message,
+    });
+  }
 
   /**
    * 10. Send email notification
    */
 
   await emailService.sendTransactionEmail(
-    req.user.email, 
-    req.user.name, 
-    amount, 
-    toAccount);
+    req.user.email,
+    req.user.name,
+    amount,
+    toAccount,
+  );
 
-
-    res.status(201).json({
-        message:"Transaction completed successfully",
-        transaction: transaction
-    })
-
+  res.status(201).json({
+    message: "Transaction completed successfully",
+    transaction: transaction,
+  });
 }
 
 async function createInitialFundsTransaction(req, res) {
