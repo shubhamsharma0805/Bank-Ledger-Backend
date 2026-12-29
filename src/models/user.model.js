@@ -26,26 +26,48 @@ const userSchema = new mongoose.Schema({
         default: false,
         immutable: true,
         select: false
+    },
+    balancePin: {
+        type: String,
+        select: false,
+        default: null
+    },
+    pinLength: {
+        type: Number,
+        enum: [4, 6],
+        default: null,
+        select: false
+    },
+    pinAttempts: {
+        type: Number,
+        default: 0,
+        select: false
+    },
+    pinLockedUntil: {
+        type: Date,
+        default: null,
+        select: false
     }
 },{
     timestamps: true
 })
 
-userSchema.pre("save",async function() {
-    if(!this.isModified("password")){
-        return next()
-    } 
-
-    const hash = await bcrypt.hash(this.password,10);
-    this.password = hash
-
-    return 
-
+userSchema.pre("save", async function() {
+    if (this.isModified("password")) {
+        this.password = await bcrypt.hash(this.password, 10);
+    }
+    if (this.isModified("balancePin") && this.balancePin) {
+        this.balancePin = await bcrypt.hash(this.balancePin, 10);
+    }
 })
 
 userSchema.methods.comparePassword = async function(password){
-    console.log(password,this.password)
-    return await bcrypt.compare(password,this.password)
+    return await bcrypt.compare(password, this.password)
+}
+
+userSchema.methods.comparePin = async function(pin){
+    if (!this.balancePin) return false;
+    return await bcrypt.compare(String(pin), this.balancePin);
 }
 
 const userModel = mongoose.model("user", userSchema);

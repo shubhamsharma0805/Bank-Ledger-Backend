@@ -1,9 +1,52 @@
 const mongoose = require("mongoose");
-const { transactionModel } = require("../models/transaction.model");
+const jwt = require("jsonwebtoken");
+const { transactionModel } = require("../models/transaction.model.js");
 const ledgerModel = require("../models/ledger.model.js");
 const accountModel = require("../models/account.model.js");
+const userModel = require("../models/user.model.js");
 const emailService = require("../services/email.service.js");
 const accoutnModel = require("../models/account.model.js");
+
+async function requirePinVerification(req, res) {
+  const userDoc = await userModel.findById(req.user._id).select("+balancePin");
+  if (!userDoc?.balancePin) {
+    res.status(403).json({
+      message: "Please set a UPI PIN before sending money.",
+      code: "PIN_NOT_SET",
+    });
+    return false;
+  }
+
+  const pinToken = req.headers["x-pin-token"];
+  if (!pinToken) {
+    res.status(403).json({
+      message: "Enter your UPI PIN to authorize this transfer.",
+      code: "PIN_REQUIRED",
+    });
+    return false;
+  }
+
+  try {
+    const decoded = jwt.verify(pinToken, process.env.JWT_SECRET);
+    if (
+      decoded.purpose !== "pin_verified" ||
+      String(decoded.userId) !== String(req.user._id)
+    ) {
+      res.status(403).json({
+        message: "UPI PIN verification is invalid. Please try again.",
+        code: "PIN_REQUIRED",
+      });
+      return false;
+    }
+    return true;
+  } catch {
+    res.status(403).json({
+      message: "UPI PIN session expired. Please enter your PIN again.",
+      code: "PIN_REQUIRED",
+    });
+    return false;
+  }
+}
 
 /**
  * - Create a new transaction
@@ -21,6 +64,9 @@ const accoutnModel = require("../models/account.model.js");
  */
 
 async function createTransaction(req, res) {
+  const pinOk = await requirePinVerification(req, res);
+  if (!pinOk) return;
+
   /**
    * 1. Validate request
    */
@@ -138,9 +184,9 @@ async function createTransaction(req, res) {
       { session },
     );
 
-    await (() => {
-      return new Promise((resolve) => setTimeout(resolve, 15 * 1000));
-    })();
+    // await (() => {
+    //   return new Promise((resolve) => setTimeout(resolve, 15 * 1000));
+    // })();
 
     const creditLedgerEntry = await ledgerModel.create(
       [
@@ -188,6 +234,9 @@ async function createTransaction(req, res) {
 }
 
 async function createInitialFundsTransaction(req, res) {
+  const pinOk = await requirePinVerification(req, res);
+  if (!pinOk) return;
+
   const { toAccount, amount, idempotencyKey } = req.body;
 
   if (!toAccount || !amount || !idempotencyKey) {
@@ -263,7 +312,68 @@ async function createInitialFundsTransaction(req, res) {
   });
 }
 
+async function getTransactionHistory(req, res) {
+  const userAccounts = await accountModel
+    .find({ user: req.user._id })
+    .select("_id");
+
+  const accountIds = userAccounts.map((a) => a._id);
+  const ownedSet = new Set(accountIds.map((id) => String(id)));
+
+  if (accountIds.length === 0) {
+    return res.status(200).json({ transactions: [] });
+  }
+
+  const docs = await transactionModel
+    .find({
+      $or: [
+        { fromAccount: { $in: accountIds } },
+        { toAccount: { $in: accountIds } },
+      ],
+    })
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .populate({
+      path: "fromAccount",
+      select: "_id status currency user",
+      populate: { path: "user", select: "name email" },
+    })
+    .populate({
+      path: "toAccount",
+      select: "_id status currency user",
+      populate: { path: "user", select: "name email" },
+    });
+
+  const transactions = docs.map((doc) => {
+    const fromId = String(doc.fromAccount?._id || doc.fromAccount);
+    const toId = String(doc.toAccount?._id || doc.toAccount);
+    const ownsFrom = ownedSet.has(fromId);
+    const ownsTo = ownedSet.has(toId);
+    const direction =
+      ownsFrom && ownsTo ? "SELF" : ownsFrom ? "DEBIT" : "CREDIT";
+
+    return {
+      _id: doc._id,
+      fromAccount: fromId,
+      toAccount: toId,
+      fromUserName: doc.fromAccount?.user?.name || null,
+      fromUserEmail: doc.fromAccount?.user?.email || null,
+      toUserName: doc.toAccount?.user?.name || null,
+      toUserEmail: doc.toAccount?.user?.email || null,
+      amount: doc.amount,
+      status: doc.status,
+      direction,
+      idempotencyKey: doc.idempotencyKey,
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt,
+    };
+  });
+
+  return res.status(200).json({ transactions });
+}
+
 module.exports = {
   createTransaction,
   createInitialFundsTransaction,
+  getTransactionHistory,
 };
